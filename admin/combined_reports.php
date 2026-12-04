@@ -13,6 +13,8 @@ $completedWhere = "completed_at>=? AND completed_at<DATE_ADD(?,INTERVAL 1 DAY) A
 $summaryQuery = $pdo->prepare("SELECT order_type,COUNT(*) orders_count,COALESCE(SUM(total),0) revenue,COALESCE(SUM(discount_total),0) discounts FROM order_headers WHERE {$completedWhere} GROUP BY order_type");
 $summaryQuery->execute($range);
 $summary = $summaryQuery->fetchAll();
+$totalSales = array_sum(array_column($summary, 'revenue'));
+$totalSoldOrders = (int) array_sum(array_column($summary, 'orders_count'));
 $summaryByType = [];
 foreach ($summary as $row) $summaryByType[$row['order_type']] = $row;
 $dailyQuery = $pdo->prepare("SELECT DATE(completed_at) day,COUNT(*) orders_count,COALESCE(SUM(total),0) revenue FROM order_headers WHERE {$completedWhere} GROUP BY DATE(completed_at) ORDER BY day");
@@ -46,9 +48,14 @@ if (($_GET['format'] ?? '') === 'csv') {
 page_start('Reports');
 ?>
 <main class="container py-4">
-  <div class="d-flex justify-content-between align-items-end"><div><div class="eyebrow">Completed and collected orders</div><h1 class="h3 mb-0">Combined sales report</h1></div><div class="d-print-none"><a class="btn btn-outline-primary" href="?<?= http_build_query(['from'=>$from,'to'=>$to,'format'=>'csv']) ?>">Export CSV</a> <button onclick="window.print()" class="btn btn-outline-primary">Print</button></div></div>
-  <p class="help-text mt-2">Revenue is dated by completed pickup and includes only orders marked Completed and Paid. Pending, unpaid, and paid-but-unclaimed orders remain operational records and are not counted as sales.</p>
-  <form class="app-card p-3 my-3 row g-2 d-print-none"><div class="col"><label for="from">From</label><input id="from" type="date" name="from" value="<?= e($from) ?>" class="form-control"></div><div class="col"><label for="to">To</label><input id="to" type="date" name="to" value="<?= e($to) ?>" class="form-control"></div><div class="col-auto d-flex align-items-end"><button class="btn btn-purple">Apply</button></div></form>
+  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-end"><h1 class="h3 mb-0">Sales Report</h1><div class="d-print-none d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" href="?<?= http_build_query(['from'=>$from,'to'=>$to,'format'=>'csv']) ?>">Export CSV</a><button type="button" onclick="window.print()" class="btn btn-outline-primary">Print</button></div></div>
+  <form class="app-card p-3 my-3 row g-2 d-print-none"><div class="col-12 col-sm"><label for="from">From</label><input id="from" type="date" name="from" value="<?= e($from) ?>" class="form-control"></div><div class="col-12 col-sm"><label for="to">To</label><input id="to" type="date" name="to" value="<?= e($to) ?>" class="form-control"></div><div class="col-12 col-sm-auto d-grid align-items-end"><button class="btn btn-purple">Apply dates</button></div></form>
+  <section class="app-card p-4 my-3" aria-labelledby="total-sales-heading">
+    <h2 id="total-sales-heading" class="h5 mb-1">Total Sales</h2>
+    <p class="display-6 fw-bold text-break mb-1">&#8369;<?= number_format($totalSales, 2) ?></p>
+    <p class="mb-1"><?= number_format($totalSoldOrders) ?> completed and paid <?= $totalSoldOrders === 1 ? 'order' : 'orders' ?> &middot; <time datetime="<?= e($from) ?>"><?= e($from) ?></time> to <time datetime="<?= e($to) ?>"><?= e($to) ?></time></p>
+    <p class="help-text mb-0">Regular and AI cake sales combined, counted on the date pickup was completed. Payments for orders still awaiting pickup are shown separately.</p>
+  </section>
   <div class="row g-3"><?php foreach (['normal'=>'Normal cakes','ai'=>'AI cakes'] as $type=>$label): $row = $summaryByType[$type] ?? ['orders_count'=>0,'revenue'=>0,'discounts'=>0]; ?><div class="col-md-6"><div class="app-card p-4"><div class="eyebrow"><?= e($label) ?></div><div class="fs-3 fw-bold">&#8369;<?= number_format((float) $row['revenue'], 2) ?></div><div><?= (int) $row['orders_count'] ?> completed order(s) &middot; &#8369;<?= number_format((float) $row['discounts'], 2) ?> discounts</div></div></div><?php endforeach; ?><div class="col-md-6"><div class="app-card p-4"><div class="eyebrow">Paid awaiting pickup</div><div class="fs-3 fw-bold">&#8369;<?= number_format((float) $paidAwaiting['amount'], 2) ?></div><div><?= (int) $paidAwaiting['orders_count'] ?> paid order(s) not yet completed &middot; not included in revenue</div></div></div></div>
   <div class="row g-4 mt-1">
     <div class="col-lg-7"><div class="app-card table-responsive"><table class="table mb-0"><thead><tr><th>Completed date</th><th>Completed orders</th><th>Recognized revenue</th></tr></thead><tbody><?php foreach ($daily as $row): ?><tr><td><?= e($row['day']) ?></td><td><?= (int) $row['orders_count'] ?></td><td>&#8369;<?= number_format((float) $row['revenue'], 2) ?></td></tr><?php endforeach; ?><?php if (!$daily): ?><tr><td colspan="3" class="text-center py-4">No completed paid orders in this range.</td></tr><?php endif; ?></tbody></table></div></div>

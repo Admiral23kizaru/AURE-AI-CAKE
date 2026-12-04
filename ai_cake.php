@@ -60,8 +60,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
     // Browser-side confirmation is forbidden; staff status changes use the secured workflow.
     if ($action === 'confirm_upload') { http_response_code(403); echo json_encode(['success'=>false,'error'=>'Staff confirmation is required.']); exit; }
 
-    // -- NEW: save_and_chat: save the provided base64 image to disk and insert DB row --
-    if ($action === 'save_and_chat') {
+    // Save the provided base64 image, then open the bakery conversation.
+    if ($action === 'save_and_discuss') {
         // Expecting: image_b64, prompt, customer_name
         $b64 = $_POST['image_b64'] ?? '';
         $prompt = trim((string)($_POST['prompt'] ?? ''));
@@ -141,7 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
             exit;
         }
 
-        // return saved info so frontend can redirect to chat
+        // Return saved info so the frontend can open the conversation.
         echo json_encode([
             'success' => true,
             'order_id' => $orderId,
@@ -327,7 +327,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
       <!-- TEXT ONLY (not using PHP title variable) -->
       <div class="mb-3">
         <div class="ai-title-text">Customize Your Cake Now</div>
-        <div class="ai-sub">Image will be saved only when you choose "Chat to owner".</div>
+        <div class="ai-sub">The design is saved when you choose "Discuss with bakery".</div>
       </div>
 
       <form id="aiForm" class="ai-form" onsubmit="return onAICreate(event)">
@@ -421,21 +421,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
             <div class="mb-2 text-start">
               <div class="small text-muted">Prompt: ${escapeHtml(prompt)}</div>
               <div style="margin-top:6px;"><strong>Customer:</strong> ${escapeHtml(customerName)}</div>
-              <div><strong>Note:</strong> The image is not saved yet. Click "Chat to owner" to save and start a chat.</div>
+              <div><strong>Note:</strong> The image is not saved yet. Click "Discuss with bakery" to save it and open the order conversation.</div>
             </div>
 
             <img id="previewImg" src="${dataUrl}" alt="AI generated cake" style="max-width:100%; border-radius:8px; display:block; margin:0 auto 10px;" />
 
             <div class="d-flex justify-content-center gap-2">
               <a id="downloadPreview" class="btn btn-sm btn-outline-primary" href="${dataUrl}" download="ai_preview.png" target="_blank" rel="noopener">Download</a>
-              <button id="chatBtn_preview" class="btn btn-sm btn-primary">Chat to owner</button><label class="form-check-label small"><input id="favoriteDesign" type="checkbox" class="form-check-input"> Save to favorites</label>
+              <button id="chatBtn_preview" class="btn btn-sm btn-primary">Discuss with bakery</button><label class="form-check-label small"><input id="favoriteDesign" type="checkbox" class="form-check-input"> Save to favorites</label>
             </div>
 
             <div id="chatMsg_preview" class="mt-2 small text-muted text-center"></div>
           </div>
         `;
 
-        // attach chat button handler: save -> insert -> redirect to chat.php
+        // Attach the conversation button: save -> insert -> redirect.
         const chatBtn = document.getElementById('chatBtn_preview');
         if (chatBtn) {
           chatBtn.addEventListener('click', async function(){
@@ -447,7 +447,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
             try {
               const f = new FormData();
               f.append('ajax','1');
-              f.append('action','save_and_chat');
+              f.append('action','save_and_discuss');
               f.append('csrf_token', '<?= e(csrf_token()) ?>');
               f.append('image_b64', lastGeneratedB64);
               f.append('prompt', prompt);
@@ -461,17 +461,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
                 chatBtn.textContent = 'Saved';
                 chatBtn.classList.remove('btn-primary'); chatBtn.classList.add('btn-secondary');
                 // short delay so user sees "Saved" then redirect to chat page with order id
-                setTimeout(()=>{ window.location.href = 'chat.php?order_id=' + encodeURIComponent(res.order_id); }, 600);
+                setTimeout(()=>{ window.location.href = 'design_conversation.php?order_id=' + encodeURIComponent(res.order_id); }, 600);
               } else {
                 const er = res && res.error ? res.error : 'Failed to save';
                 document.getElementById('chatMsg_preview').textContent = er;
-                chatBtn.disabled = false; chatBtn.textContent = 'Chat to owner';
+                chatBtn.disabled = false; chatBtn.textContent = 'Discuss with bakery';
                 alert('Error: ' + er);
               }
             } catch (err) {
               console.error(err);
               document.getElementById('chatMsg_preview').textContent = 'Error';
-              chatBtn.disabled = false; chatBtn.textContent = 'Chat to owner';
+              chatBtn.disabled = false; chatBtn.textContent = 'Discuss with bakery';
               alert('Request error: ' + (err && err.message ? err.message : err));
             }
           });

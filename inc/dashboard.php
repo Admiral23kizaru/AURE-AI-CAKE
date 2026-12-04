@@ -41,7 +41,7 @@ function dashboard_navigation(string $role): array
         ['label' => 'Pickup schedule', 'icon' => 'bi-calendar2-check', 'href' => app_url('staff/pickup_schedule.php'), 'paths' => ['/staff/pickup_schedule.php']],
         ['label' => 'Assisted order', 'icon' => 'bi-person-plus', 'href' => app_url('staff/assisted_order.php'), 'paths' => ['/staff/assisted_order.php']],
         ['label' => 'AI orders', 'icon' => 'bi-stars', 'href' => $orderWorkspaceUrl . '?order_type=ai', 'paths' => ['/staff/unified_orders.php', '/staff/ai_orders.php', '/admin/ai_orders.php'], 'query' => ['order_type' => 'ai']],
-        ['label' => 'AI conversation', 'icon' => 'bi-chat-square-text', 'href' => app_url('staff/chat.php'), 'paths' => ['/staff/chat.php', '/admin/chat.php']],
+        ['label' => 'AI conversation', 'icon' => 'bi-chat-square-text', 'href' => app_url($role === 'admin' ? 'admin/conversation.php' : 'staff/conversation.php'), 'paths' => ['/staff/conversation.php', '/admin/conversation.php']],
     ];
 
     $inventoryPath = app_url($role === 'admin' ? 'admin' : 'staff');

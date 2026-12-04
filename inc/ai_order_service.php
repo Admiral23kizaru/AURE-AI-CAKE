@@ -40,7 +40,10 @@ function create_ai_order(PDO $pdo, int $aiId, int $uid, string $date, string $ti
         $pdo->prepare('UPDATE ai_capacities SET reserved=reserved+1 WHERE id=?')->execute([$capacity['id']]);
         $pdo->prepare("INSERT INTO order_reservations(order_header_id,resource_type,resource_id,quantity) VALUES(?,'ai_capacity',?,1)")->execute([$headerId, $capacity['id']]);
         $pdo->prepare("INSERT INTO order_status_history(order_header_id,to_status,note) VALUES(?,'Pending','AI cake submitted for staff pricing')")->execute([$headerId]);
+        $smsEvent='order:'.$headerId.':placed';
+        queue_sms($pdo,$smsEvent,$user['phone'],'order_placed',['order_number'=>$ai['order_number'],'customer_name'=>$user['name'],'pickup_date'=>$date,'pickup_time'=>$time,'payment_method'=>$payment,'total'=>0,'order_type'=>'ai']);
         $pdo->commit();
+        dispatch_sms_event_safely($pdo,$smsEvent);
         return ['id' => $headerId, 'order_number' => $ai['order_number'], 'claim_code' => $claim];
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();

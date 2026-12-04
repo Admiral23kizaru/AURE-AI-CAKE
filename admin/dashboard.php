@@ -45,7 +45,7 @@ include __DIR__ . '/../inc/header.php';
     <a class="dashboard-quick-action" href="addons.php"><i class="bi bi-plus-circle" aria-hidden="true"></i>Add-ons</a>
     <a class="dashboard-quick-action" href="options.php"><i class="bi bi-sliders" aria-hidden="true"></i>Cake options</a>
     <a class="dashboard-quick-action" href="orders.php"><i class="bi bi-receipt" aria-hidden="true"></i>Orders</a>
-    <a class="dashboard-quick-action" href="ai_orders.php"><i class="bi bi-stars" aria-hidden="true"></i>AI orders</a>
+    <a class="dashboard-quick-action" href="orders.php?order_type=ai"><i class="bi bi-stars" aria-hidden="true"></i>AI orders</a>
     <a class="dashboard-quick-action" href="../staff/assisted_order.php"><i class="bi bi-person-plus" aria-hidden="true"></i>Assisted order</a>
     <a class="dashboard-quick-action" href="../staff/pickup_schedule.php"><i class="bi bi-calendar2-check" aria-hidden="true"></i>Pickup schedule</a>
     <a class="dashboard-quick-action" href="capacity.php"><i class="bi bi-calendar-range" aria-hidden="true"></i>Capacity</a>

@@ -30,7 +30,7 @@ include __DIR__ . '/../inc/header.php';
 
 <section class="dashboard-panel mt-4"><header class="dashboard-panel__header"><div><h2>Operations shortcuts</h2><p>Shortcuts retain the existing staff pages and permissions.</p></div></header><div class="p-3 p-lg-4"><div class="dashboard-quick-actions">
   <a class="dashboard-quick-action" href="orders.php"><i class="bi bi-receipt" aria-hidden="true"></i>Orders</a>
-  <a class="dashboard-quick-action" href="ai_orders.php"><i class="bi bi-stars" aria-hidden="true"></i>AI orders</a>
+  <a class="dashboard-quick-action" href="unified_orders.php?order_type=ai"><i class="bi bi-stars" aria-hidden="true"></i>AI orders</a>
   <a class="dashboard-quick-action" href="pickup_schedule.php"><i class="bi bi-calendar2-check" aria-hidden="true"></i>Pickup schedule</a>
   <a class="dashboard-quick-action" href="assisted_order.php"><i class="bi bi-person-plus" aria-hidden="true"></i>Assisted order</a>
   <a class="dashboard-quick-action" href="add_quantity.php"><i class="bi bi-box-seam" aria-hidden="true"></i>Cake inventory</a>

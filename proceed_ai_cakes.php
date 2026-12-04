@@ -55,7 +55,7 @@ $hasAiImage = $aiImageUrl !== null && ai_design_image_exists($order['picture']);
 page_start('Schedule AI cake');
 ?>
 <main class="container py-4" style="max-width:860px">
-  <a href="chat.php?order_id=<?= $id ?>">&larr; Back to conversation</a>
+  <a href="design_conversation.php?order_id=<?= $id ?>">&larr; Back to conversation</a>
   <section class="app-card p-4 p-md-5 mt-3">
     <div class="row g-4">
       <div class="col-md-5">

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/notification_service.php';
 
 /**
  * Browser-return fallback for hosts that cannot receive Xendit webhooks.
@@ -64,7 +65,10 @@ function sync_xendit_payment_for_order(PDO $pdo, array $order): bool
         }
         $pdo->prepare("INSERT INTO order_status_history(order_header_id,from_status,to_status,note) VALUES(?,?,?,'GCash payment verified after customer return')")
             ->execute([$header['id'], $header['status'], $header['status']]);
+        $smsEvent='order:'.$header['id'].':payment_received';
+        queue_sms($pdo,$smsEvent,$header['customer_phone'],'payment_received',['order_number'=>$header['order_number']]);
         $pdo->commit();
+        dispatch_sms_event_safely($pdo,$smsEvent);
         return true;
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();

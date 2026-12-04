@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 http_response_code(404);
                 throw new RuntimeException('Conversation not found.');
             }
-            echo json_encode(['success' => true, 'redirect' => 'chat.php?order_id=' . (int) $order['id']]);
+            echo json_encode(['success' => true, 'redirect' => 'design_conversation.php?order_id=' . (int) $order['id']]);
             exit;
         }
         if ($action === 'message') {
@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (http_response_code() < 400) {
             http_response_code(422);
         }
-        error_log('Customer AI chat: ' . $error->getMessage());
+        error_log('Customer AI conversation: ' . $error->getMessage());
         echo json_encode(['success' => false, 'message' => $error instanceof PDOException ? 'Unable to process the request.' : ($error instanceof RuntimeException ? $error->getMessage() : 'Unable to process the request.')]);
         exit;
     }
@@ -146,8 +146,8 @@ const orderId=<?= $order ? (int) $order['id'] : 0 ?>;
 const messages=document.getElementById('messages');
 function escapeHtml(value){return String(value||'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));}
 function appendMessage(message){if(!messages)return;document.getElementById('emptyMessage')?.remove();const row=document.createElement('article');row.className='conversation-message '+(message.sender==='customer'?'is-outgoing':'is-incoming');row.dataset.id=message.id;row.innerHTML='<div class="conversation-message__bubble">'+escapeHtml(message.message).replace(/\n/g,'<br>')+'</div><time class="conversation-message__time" datetime="'+escapeHtml(message.created_at)+'">'+escapeHtml(message.created_at)+'</time>';messages.appendChild(row);messages.scrollTop=messages.scrollHeight;}
-document.getElementById('searchForm')?.addEventListener('submit',async event=>{event.preventDefault();const body=new FormData();body.set('csrf_token',csrf);body.set('action','search');body.set('order_number',document.getElementById('order_number').value);const response=await fetch('chat.php',{method:'POST',body,credentials:'same-origin'});const data=await response.json();if(data.success)location.href=data.redirect;else alert(data.message||'Conversation not found.');});
-document.getElementById('messageForm')?.addEventListener('submit',async event=>{event.preventDefault();const input=document.getElementById('message'),button=document.getElementById('sendMessage'),body=new FormData();body.set('csrf_token',csrf);body.set('action','message');body.set('order_id',orderId);body.set('message',input.value);button.disabled=true;button.setAttribute('aria-busy','true');button.querySelector('span').textContent='Sending...';try{const response=await fetch('chat.php',{method:'POST',body,credentials:'same-origin'});const data=await response.json();if(data.success){appendMessage(data.message);input.value='';}else alert(data.message||'Unable to send message.');}catch(_){alert('Unable to send message. Please try again.');}finally{button.disabled=false;button.removeAttribute('aria-busy');button.querySelector('span').textContent='Send';}});
+document.getElementById('searchForm')?.addEventListener('submit',async event=>{event.preventDefault();const body=new FormData();body.set('csrf_token',csrf);body.set('action','search');body.set('order_number',document.getElementById('order_number').value);const response=await fetch('design_conversation.php',{method:'POST',body,credentials:'same-origin'});const data=await response.json();if(data.success)location.href=data.redirect;else alert(data.message||'Conversation not found.');});
+document.getElementById('messageForm')?.addEventListener('submit',async event=>{event.preventDefault();const input=document.getElementById('message'),button=document.getElementById('sendMessage'),body=new FormData();body.set('csrf_token',csrf);body.set('action','message');body.set('order_id',orderId);body.set('message',input.value);button.disabled=true;button.setAttribute('aria-busy','true');button.querySelector('span').textContent='Sending...';try{const response=await fetch('design_conversation.php',{method:'POST',body,credentials:'same-origin'});const data=await response.json();if(data.success){appendMessage(data.message);input.value='';}else alert(data.message||'Unable to send message.');}catch(_){alert('Unable to send message. Please try again.');}finally{button.disabled=false;button.removeAttribute('aria-busy');button.querySelector('span').textContent='Send';}});
 if(messages)messages.scrollTop=messages.scrollHeight;
 </script>
 <?php page_end();

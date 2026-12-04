@@ -253,7 +253,8 @@ try {
     $stats = refresh_recommendation($pdo, $recommendationCakeId);
     check($stats['qualified'] && $stats['count'] === 50 && $stats['average'] > 8.0, 'Fifty reviews averaging above 8.0 are recommended automatically.');
     $pdo->prepare('UPDATE cakes SET available=0 WHERE id=?')->execute([$recommendationCakeId]);
-    check((int)scalar($pdo,'SELECT COUNT(*) FROM recommended_cakes WHERE id=?',[$recommendationCakeId])===0,'Archived cakes never appear in storefront recommendations.');
+    $archivedRecommendations = recommended_cakes_for_user($pdo, null, 50);
+    check(!in_array($recommendationCakeId, array_map('intval', array_column($archivedRecommendations, 'id')), true), 'Archived cakes never appear in storefront recommendations.');
     $pdo->prepare('UPDATE cakes SET available=1 WHERE id=?')->execute([$recommendationCakeId]);
     $pdo->prepare('DELETE FROM reviews WHERE id=?')->execute([$lastReviewId]);
     $stats = refresh_recommendation($pdo, $recommendationCakeId);

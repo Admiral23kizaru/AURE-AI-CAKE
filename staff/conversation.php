@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send'])) {
         $msg = 'Enter a message.';
     } else {
         $pdo->prepare("INSERT INTO ai_cake_messages(order_id,order_number,sender,message) VALUES(?,?,'owner',?)")->execute([$order['id'], $order['order_number'], $text]);
-        redirect('chat.php?order_number=' . urlencode($number));
+        redirect('conversation.php?order_number=' . urlencode($number));
     }
 }
 $messages = [];
@@ -37,7 +37,7 @@ if ($order) {
     $messages = $q->fetchAll();
 }
 
-page_start('AI order chat');
+page_start('AI order conversation');
 ?>
 <main class="container py-4 py-lg-5 staff-conversation-page" style="max-width:1000px">
   <header class="conversation-page-heading">

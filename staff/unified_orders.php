@@ -15,7 +15,7 @@ if (!defined('AI_CAKE_ORDER_WORKSPACE') && (current_user()['role'] ?? '') === 'a
 $isAdminOrderWorkspace = defined('AI_CAKE_ORDER_WORKSPACE') && AI_CAKE_ORDER_WORKSPACE === 'admin';
 $orderListUrl = $isAdminOrderWorkspace ? app_url('admin/orders.php') : app_url('staff/unified_orders.php');
 $pickupScheduleUrl = $isAdminOrderWorkspace ? app_url('admin/pickup_schedule.php') : app_url('staff/pickup_schedule.php');
-$conversationUrl = $isAdminOrderWorkspace ? app_url('admin/chat.php') : app_url('staff/chat.php');
+$conversationUrl = $isAdminOrderWorkspace ? app_url('admin/conversation.php') : app_url('staff/conversation.php');
 $workspaceLabel = $isAdminOrderWorkspace ? 'Administrator workspace' : 'Staff workspace';
 
 function unified_orders_query(array $source, bool $includePage = true): string
@@ -71,7 +71,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $orderQuery->execute([$id]);
             $phone = $orderQuery->fetchColumn();
             if (!$phone) { throw new RuntimeException('The order has no valid customer phone number.'); }
-            queue_custom_sms($pdo, $id, user_id(), (string) $phone, (string) ($_POST['message'] ?? ''), (string) ($_POST['reason'] ?? ''));
+            $smsEvent=queue_custom_sms($pdo, $id, user_id(), (string) $phone, (string) ($_POST['message'] ?? ''), (string) ($_POST['reason'] ?? ''));
+            dispatch_sms_event_safely($pdo,$smsEvent);
         }
         $returnQuery = unified_orders_redirect_query();
         redirect($orderListUrl . ($returnQuery !== '' ? '?' . $returnQuery : ''));
