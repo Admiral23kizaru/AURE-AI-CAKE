@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../inc/db.php';
 require_once __DIR__ . '/../inc/auth.php';
+require_once __DIR__ . '/../inc/action_feedback.php';
 require_once __DIR__ . '/../inc/upload.php';
 require_admin_role();
 if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') require_post_csrf();
@@ -33,6 +34,7 @@ function handleUpload($file,$dir,$types,$max){
 $uploadWebPath = detect_upload_web_path($uploadDir);
 
 /* ================= POST ================= */
+try {
 if($_SERVER['REQUEST_METHOD']==='POST'){
 
     /* ADD ADDON */
@@ -48,6 +50,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 "INSERT INTO addons(name,is_free,price,picture) VALUES(?,?,?,?)"
             )->execute([$name,$is_free,$price,$pic]);
         }
+        action_flash('Add-on created.');
         header('Location:addons.php'); exit;
     }
 
@@ -75,6 +78,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 "UPDATE addons SET name=?,is_free=?,price=? WHERE id=?"
             )->execute([$name,$is_free,$price,$id]);
         }
+        action_flash('Add-on changes saved.');
         header('Location:addons.php'); exit;
     }
 
@@ -115,6 +119,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if($pdo->inTransaction())$pdo->rollBack();
             throw $e;
         }
+        action_flash($used ? 'Add-on archived.' : 'Add-on deleted.');
         header('Location:addons.php'); exit;
     }
 
@@ -124,9 +129,16 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $qty = (int)$_POST['quantity'];$reason=trim((string)($_POST['reason']??''));
         if(!$addon_id||$qty===0||mb_strlen($reason)<3)throw new RuntimeException('Choose an add-on, enter a non-zero correction, and provide a reason.');
         $pdo->beginTransaction();$q=$pdo->prepare('SELECT quantity FROM addons WHERE id=? FOR UPDATE');$q->execute([$addon_id]);$old=$q->fetchColumn();if($old===false)throw new RuntimeException('Add-on not found.');$new=(int)$old+$qty;if($new<0)throw new RuntimeException('Correction cannot reduce stock below zero.');$pdo->prepare('UPDATE addons SET quantity=? WHERE id=?')->execute([$new,$addon_id]);$pdo->prepare('INSERT INTO addon_inventory_adjustments(addon_id,quantity_change,resulting_stock,reason,actor_user_id) VALUES(?,?,?,?,?)')->execute([$addon_id,$qty,$new,$reason,user_id()]);$pdo->commit();
+        action_flash('Add-on stock correction recorded.');
         header('Location:addons.php'); exit;
     }
 
+}
+
+} catch (Throwable $error) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    error_log('Manage add-on: ' . $error->getMessage());
+    action_flash($error instanceof RuntimeException && !$error instanceof PDOException ? $error->getMessage() : 'Unable to save this add-on change.', 'danger');
 }
 
 /* ================= DATA ================= */
@@ -233,7 +245,7 @@ onchange="this.form.price.disabled=this.checked">
 <td><?= $a['id'] ?></td>
 <td class="text-nowrap">
 <a href="?edit=<?= $a['id'] ?>#addon-editor" class="btn btn-sm btn-outline-primary">Edit</a>
-<form method="post" class="d-inline" onsubmit="return confirm('Delete this addon?');"><?= csrf_field() ?>
+<form method="post" class="d-inline" data-action-confirm="Archive or delete this add-on?" data-action-detail="An add-on with stock or order history is archived. An unused add-on may be permanently deleted." data-action-button="Archive / delete"><?= csrf_field() ?>
 <input type="hidden" name="id" value="<?= $a['id'] ?>">
 <button name="delete" class="btn btn-sm btn-outline-danger">Delete</button>
 </form>

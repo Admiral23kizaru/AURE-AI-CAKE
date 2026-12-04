@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/../inc/db.php';require __DIR__.'/../inc/page.php';require_once __DIR__.'/../inc/env.php';require_admin_role();
-if($_SERVER['REQUEST_METHOD']==='POST'){require_post_csrf();$confirmed=isset($_POST['prices_confirmed'])?'1':'0';$pdo->prepare("INSERT INTO system_settings(setting_key,setting_value,updated_by_user_id) VALUES('business_prices_confirmed',?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value),updated_by_user_id=VALUES(updated_by_user_id)")->execute([$confirmed,user_id()]);redirect('readiness.php');}
+if($_SERVER['REQUEST_METHOD']==='POST'){require_post_csrf();$confirmed=isset($_POST['prices_confirmed'])?'1':'0';$pdo->prepare("INSERT INTO system_settings(setting_key,setting_value,updated_by_user_id) VALUES('business_prices_confirmed',?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value),updated_by_user_id=VALUES(updated_by_user_id)")->execute([$confirmed,user_id()]);action_flash('Price confirmation saved.');redirect('readiness.php');}
 $counts=[];
 $counts['shop']=(int)$pdo->query('SELECT COUNT(*) FROM stores WHERE is_active=1')->fetchColumn();
 $counts['cakes']=(int)$pdo->query('SELECT COUNT(*) FROM cakes WHERE available=1')->fetchColumn();

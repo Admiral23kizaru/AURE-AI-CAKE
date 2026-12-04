@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../inc/db.php';
 require_once __DIR__ . '/../inc/auth.php';
+require_once __DIR__ . '/../inc/action_feedback.php';
 require_once __DIR__ . '/../inc/upload.php';
 require_admin_role();
 if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') require_post_csrf();
@@ -46,6 +47,7 @@ function handleUpload($file, $uploadDir, $allowedTypes, $maxFileSize){
 $uploadWebPath = detect_upload_web_path($uploadDir); // e.g. "/uploads/categories/" or "../uploads/categories/"
 
 // ---------- POST HANDLING ----------
+try {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ADD
     if (isset($_POST['add'])) {
@@ -54,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $picture = handleUpload($_FILES['picture'] ?? null, $uploadDir, $allowedTypes, $maxFileSize);
             $stmt = $pdo->prepare('INSERT INTO categories (name, picture) VALUES (?, ?)');
             $stmt->execute([$name, $picture]);
+            action_flash('Category added.');
         }
         header('Location: categories.php'); exit;
     }
@@ -67,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $row = $pdo->prepare('SELECT picture FROM categories WHERE id = ?');
             $row->execute([$id]);
             $existing = $row->fetch();
+            if (!$existing) throw new RuntimeException('Category not found.');
             $existingPic = $existing['picture'] ?? null;
 
             $newPic = handleUpload($_FILES['picture'] ?? null, $uploadDir, $allowedTypes, $maxFileSize);
@@ -83,6 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare('UPDATE categories SET name = ? WHERE id = ?');
                 $stmt->execute([$name, $id]);
             }
+            action_flash('Category changes saved.');
         }
         header('Location: categories.php'); exit;
     }
@@ -94,21 +99,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $usedQuery = $pdo->prepare('SELECT COUNT(*) FROM cakes WHERE category_id=?');
             $usedQuery->execute([$id]);
             if ((int) $usedQuery->fetchColumn() > 0) {
-                $_SESSION['category_error'] = 'This category is assigned to one or more cakes and cannot be deleted.';
+                action_flash('This category is assigned to one or more cakes and cannot be deleted.', 'warning');
                 header('Location: categories.php'); exit;
             }
             // get picture name
             $row = $pdo->prepare('SELECT picture FROM categories WHERE id = ?');
             $row->execute([$id]);
             $r = $row->fetch();
+            if (!$r) throw new RuntimeException('Category not found.');
             $pic = $r['picture'] ?? null;
 
             $pdo->prepare('DELETE FROM categories WHERE id = ?')->execute([$id]);
 
             if ($pic) remove_managed_image($uploadDir, (string) $pic);
+            action_flash('Category deleted.');
         }
         header('Location: categories.php'); exit;
     }
+}
+
+} catch (Throwable $error) {
+    error_log('Manage category: ' . $error->getMessage());
+    action_flash($error instanceof RuntimeException && !$error instanceof PDOException ? $error->getMessage() : 'Unable to save this category change.', 'danger');
 }
 
 // ---------- READ DATA ----------
@@ -124,8 +136,6 @@ if ($editId) {
 }
 
 include __DIR__ . '/../inc/header.php';
-$categoryError = (string) ($_SESSION['category_error'] ?? '');
-unset($_SESSION['category_error']);
 ?>
 
 <style>
@@ -181,7 +191,6 @@ unset($_SESSION['category_error']);
 </style>
 
 <div class="page-container">
-  <?php if ($categoryError): ?><div class="alert alert-warning" role="alert"><?= esc($categoryError) ?></div><?php endif; ?>
 
   <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
@@ -275,7 +284,7 @@ unset($_SESSION['category_error']);
                     <div class="d-flex gap-2 align-items-center">
                       <a class="btn btn-sm btn-outline-secondary" href="categories.php?edit=<?= (int)$c['id'] ?>">Edit</a>
 
-                      <form method="post" style="margin:0" onsubmit="return confirm('Delete this category? This will remove the image file too.');"><?= csrf_field() ?>
+                      <form method="post" style="margin:0" data-action-confirm="Delete this category?" data-action-detail="An unused category and its image will be permanently removed." data-action-button="Delete category"><?= csrf_field() ?>
                         <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
                         <button name="delete" class="btn btn-sm btn-outline-danger">Delete</button>
                       </form>

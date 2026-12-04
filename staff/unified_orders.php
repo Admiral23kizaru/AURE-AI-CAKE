@@ -58,21 +58,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int) ($_POST['id'] ?? 0);
         if (isset($_POST['status'])) {
             update_order_status($pdo, $id, (string) $_POST['status'], user_id(), $_POST['claim_code'] ?? null);
+            action_flash('Order moved to ' . (string) $_POST['status'] . '.');
         } elseif (isset($_POST['cancel'])) {
             cancel_order($pdo, $id, user_id(), (string) ($_POST['reason'] ?? ''), true);
+            action_flash('Order cancelled.');
         } elseif (isset($_POST['ai_price'])) {
             set_ai_price($pdo, $id, (float) ($_POST['price'] ?? 0), user_id());
+            action_flash('AI cake price saved.');
         } elseif (isset($_POST['discount'])) {
             apply_discount($pdo, $id, (string) ($_POST['discount_type'] ?? ''), (float) ($_POST['discount_value'] ?? 0), (string) ($_POST['reason'] ?? ''), user_id());
+            action_flash('Discount applied.');
         } elseif (isset($_POST['legacy_ai_size'])) {
             record_legacy_ai_size($pdo, $id, (string) ($_POST['cake_size'] ?? ''), user_id());
+            action_flash('Cake size saved.');
         } elseif (isset($_POST['custom_sms'])) {
             $orderQuery = $pdo->prepare('SELECT customer_phone FROM order_headers WHERE id=?');
             $orderQuery->execute([$id]);
             $phone = $orderQuery->fetchColumn();
             if (!$phone) { throw new RuntimeException('The order has no valid customer phone number.'); }
             $smsEvent=queue_custom_sms($pdo, $id, user_id(), (string) $phone, (string) ($_POST['message'] ?? ''), (string) ($_POST['reason'] ?? ''));
-            dispatch_sms_event_safely($pdo,$smsEvent);
+            $accepted = dispatch_sms_event_safely($pdo,$smsEvent);
+            action_flash($accepted ? 'SMS accepted by the provider.' : 'SMS recorded, but delivery has not been confirmed.', $accepted ? 'success' : 'warning');
         }
         $returnQuery = unified_orders_redirect_query();
         redirect($orderListUrl . ($returnQuery !== '' ? '?' . $returnQuery : ''));
@@ -149,7 +155,7 @@ page_start('Order management');
     <div><div class="eyebrow"><?= e($workspaceLabel) ?></div><h1 class="h3 mb-0">Order management</h1></div>
     <a href="<?= e($pickupScheduleUrl) ?>" class="btn btn-outline-primary">Pickup schedule</a>
   </div>
-  <?php if ($message): ?><div class="alert alert-danger"><?= e($message) ?></div><?php endif; ?>
+  <?php if ($message): ?><div class="alert alert-danger" data-action-feedback role="alert"><?= e($message) ?></div><?php endif; ?>
   <form class="app-card p-3 mb-4 row g-2" method="get">
     <div class="col-md-3"><label class="form-label" for="search">Order or customer</label><input id="search" name="search" class="form-control" value="<?= e($search) ?>"></div><div class="col-md-3"><label class="form-label" for="pickup_date">Pickup date</label><input id="pickup_date" type="date" name="pickup_date" class="form-control" value="<?= e($date) ?>"></div>
     <div class="col-md-2"><label class="form-label" for="pickup_time">Time</label><input id="pickup_time" type="time" name="pickup_time" class="form-control" value="<?= e($time) ?>"></div>
@@ -202,9 +208,9 @@ page_start('Order management');
 
           <?php if ($order['order_type'] === 'ai' && $order['status'] === 'Pending'): ?><form method="post" class="row g-2 mb-2"><input type="hidden" name="return_query" value="<?= e($returnQuery) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $order['id'] ?>"><div class="col"><label class="visually-hidden" for="price-<?= (int) $order['id'] ?>">AI cake price</label><input id="price-<?= (int) $order['id'] ?>" type="number" min="0.01" step="0.01" name="price" class="form-control" value="<?= (float) $order['total'] > 0 ? e($order['total']) : '' ?>" placeholder="AI cake price" required></div><div class="col-auto"><button name="ai_price" class="btn btn-outline-primary">Set price</button></div></form><?php endif; ?>
           <?php if ($order['status'] === 'Pending' && (float) $order['original_total'] > 0): ?><form method="post" class="row g-2 mb-2"><input type="hidden" name="return_query" value="<?= e($returnQuery) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $order['id'] ?>"><div class="col-3"><select name="discount_type" class="form-select" aria-label="Discount type"><option value="fixed">&#8369;</option><option value="percentage">%</option></select></div><div class="col-3"><input type="number" min="0.01" step="0.01" name="discount_value" class="form-control" aria-label="Discount value" required></div><div class="col"><input name="reason" class="form-control" maxlength="500" placeholder="Discount reason" required></div><div class="col-auto"><button name="discount" class="btn btn-outline-primary">Apply</button></div></form><?php endif; ?>
-          <?php if ($next): ?><form method="post" class="row g-2 mt-3"><input type="hidden" name="return_query" value="<?= e($returnQuery) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $order['id'] ?>"><input type="hidden" name="status" value="<?= e($next) ?>"><?php if ($next === 'Completed'): ?><div class="col"><input name="claim_code" class="form-control" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Customer claim code" required></div><?php endif; ?><div class="col-auto"><button class="btn btn-purple">Move to <?= e($next) ?></button></div></form><?php endif; ?>
-          <?php if (!in_array($order['status'], ['Completed', 'Cancelled'], true)): ?><form method="post" class="row g-2 mt-2" onsubmit="return confirm('Cancel this order?')"><input type="hidden" name="return_query" value="<?= e($returnQuery) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $order['id'] ?>"><div class="col"><input name="reason" class="form-control" maxlength="500" placeholder="Cancellation reason" required></div><div class="col-auto"><button name="cancel" class="btn btn-outline-danger">Cancel</button></div></form><?php endif; ?>
-          <details class="mt-3"><summary>Send a customer message</summary><form method="post" class="mt-2"><input type="hidden" name="return_query" value="<?= e($returnQuery) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $order['id'] ?>"><label class="form-label" for="sms-<?= (int) $order['id'] ?>">Message (one SMS segment)</label><textarea id="sms-<?= (int) $order['id'] ?>" name="message" maxlength="160" class="form-control" required></textarea><label class="form-label mt-2" for="sms-reason-<?= (int) $order['id'] ?>">Reason for sending</label><input id="sms-reason-<?= (int) $order['id'] ?>" name="reason" maxlength="255" class="form-control" required><button name="custom_sms" class="btn btn-outline-primary mt-2">Queue message</button></form></details>
+          <?php if ($next): ?><form method="post" class="row g-2 mt-3"<?= $next === 'Completed' ? ' data-action-confirm="Complete this order?" data-action-detail="Only continue after verifying the customer collected the order and paid any cash due." data-action-button="Complete order"' : '' ?>><input type="hidden" name="return_query" value="<?= e($returnQuery) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $order['id'] ?>"><input type="hidden" name="status" value="<?= e($next) ?>"><?php if ($next === 'Completed'): ?><div class="col"><input name="claim_code" class="form-control" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Customer claim code" required></div><?php endif; ?><div class="col-auto"><button class="btn btn-purple">Move to <?= e($next) ?></button></div></form><?php endif; ?>
+          <?php if (!in_array($order['status'], ['Completed', 'Cancelled'], true)): ?><form method="post" class="row g-2 mt-2" data-action-confirm="Cancel this order?" data-action-detail="The order will be cancelled and eligible reservations released." data-action-button="Cancel order"><input type="hidden" name="return_query" value="<?= e($returnQuery) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $order['id'] ?>"><div class="col"><input name="reason" class="form-control" maxlength="500" placeholder="Cancellation reason" required></div><div class="col-auto"><button name="cancel" class="btn btn-outline-danger">Cancel</button></div></form><?php endif; ?>
+          <details class="mt-3"><summary>Send a customer message</summary><form method="post" class="mt-2"><input type="hidden" name="return_query" value="<?= e($returnQuery) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $order['id'] ?>"><label class="form-label" for="sms-<?= (int) $order['id'] ?>">Message (one SMS segment)</label><textarea id="sms-<?= (int) $order['id'] ?>" name="message" maxlength="160" class="form-control" required></textarea><label class="form-label mt-2" for="sms-reason-<?= (int) $order['id'] ?>">Reason for sending</label><input id="sms-reason-<?= (int) $order['id'] ?>" name="reason" maxlength="255" class="form-control" required><button name="custom_sms" class="btn btn-outline-primary mt-2" data-action-confirm="Send SMS to the customer?" data-action-detail="This can use one SMS credit and cannot be recalled." data-action-button="Send SMS">Queue message</button></form></details>
           <details class="mt-3"><summary>Status history</summary><ol class="small mt-2"><?php foreach ($order['history'] as $history): ?><li><strong><?= e($history['to_status']) ?></strong> &middot; <?= e($history['created_at']) ?><?php if ($history['note']): ?><div><?= e($history['note']) ?></div><?php endif; ?></li><?php endforeach; ?></ol></details>
         </article>
       </div>

@@ -62,6 +62,7 @@ function page_start(string $title, bool $showActions = true): void
         </nav>
       <?php endif; ?>
     <?php
+    render_action_flash();
 }
 
 function page_end(): void
@@ -70,5 +71,7 @@ function page_end(): void
         dashboard_end();
         return;
     }
-    echo '<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script></body></html>';
+    echo '<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>';
+    action_feedback_scripts();
+    echo '</body></html>';
 }

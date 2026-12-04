@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/inc/db.php';
 require_once __DIR__ . '/inc/auth.php';
+require_once __DIR__ . '/inc/action_feedback.php';
 header('Content-Type: text/html; charset=UTF-8');
 
 // Helper for images (cakes)
@@ -643,7 +644,11 @@ function addon_image_path($filename){
   function addToCartHandler(){
     if(maxQty <= 0) return;
     if(qty <= 0) return;
-    if(!requiredOptionsValid()){ alert('Please choose all required cake options.'); return; }
+    if(!requiredOptionsValid()){
+      if (window.CakeAlerts) void window.CakeAlerts.notice('Choose the required cake options', '', 'warning');
+      else window.alert('Please choose all required cake options.');
+      return;
+    }
 
     const items = readCart();
 
@@ -687,7 +692,8 @@ function addon_image_path($filename){
         if(addToCartBtn){ addToCartBtn.innerHTML = '<i class="bi bi-check-lg"></i> Updated'; addToCartBtn.disabled = true; }
         if(addToCartBtnMobile){ addToCartBtnMobile.innerHTML = '<i class="bi bi-check-lg"></i> Updated'; addToCartBtnMobile.disabled = true; }
 
-        setTimeout(()=>{ window.location.href = urlReturn; }, 350);
+        if (window.CakeAlerts?.available()) void window.CakeAlerts.notice('Cart changes saved.');
+        setTimeout(()=>{ window.location.href = urlReturn; }, window.CakeAlerts?.available() ? 1000 : 350);
         return;
       }
       // if not found, fallthrough to merging logic below (adds as new or merges)
@@ -738,7 +744,8 @@ function addon_image_path($filename){
     if(addToCartBtnMobile){ addToCartBtnMobile.innerHTML = '<i class="bi bi-check-lg"></i> Added'; addToCartBtnMobile.disabled = true; }
 
     // short delay then go back
-    setTimeout(()=>{ window.location.href = 'view-all.php'; }, 600);
+    if (window.CakeAlerts?.available()) void window.CakeAlerts.notice('Cake added to cart.');
+    setTimeout(()=>{ window.location.href = 'view-all.php'; }, window.CakeAlerts?.available() ? 1000 : 600);
   }
 
   if(addToCartBtn) addToCartBtn.addEventListener('click', addToCartHandler);
@@ -784,5 +791,6 @@ function addon_image_path($filename){
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<?php action_feedback_scripts(); ?>
 </body>
 </html>

@@ -78,7 +78,7 @@ page_start('Cake options');
     <div><div class="eyebrow">Administrator</div><h1 class="h3">Cake customization options</h1><p class="help-text mb-0">Manage Flavor, Size, Design, and Add-on choices and assign them explicitly to cakes.</p></div>
     <a href="dashboard.php" class="btn btn-outline-primary">Back to dashboard</a>
   </div>
-  <?php if ($message): ?><div class="alert alert-<?= e($messageType) ?>" role="status"><?= e($message) ?></div><?php endif; ?>
+  <?php if ($message): ?><div class="alert alert-<?= e($messageType) ?>" data-action-feedback role="<?= $messageType === 'danger' ? 'alert' : 'status' ?>"><?= e($message) ?></div><?php endif; ?>
 
   <div class="row g-4">
     <div class="col-lg-4">
@@ -103,7 +103,7 @@ page_start('Cake options');
               <div class="col-md-3"><label class="form-label">Name</label><input name="name" maxlength="120" value="<?= e($option['name']) ?>" class="form-control" required></div>
               <div class="col-md-2"><label class="form-label">Price</label><input type="number" min="0" max="1000000" step="0.01" name="price" value="<?= e($option['price_adjustment']) ?>" class="form-control" required></div>
               <div class="col-md-2"><label class="form-label">Stock</label><input type="number" min="0" name="stock" value="<?= $option['stock'] === null ? '' : (int) $option['stock'] ?>" class="form-control"></div>
-              <div class="col-md-3 d-flex gap-2"><button name="update" class="btn btn-outline-primary">Save</button><button name="toggle" class="btn btn-outline-secondary"><?= $option['is_active'] ? 'Deactivate' : 'Activate' ?></button></div>
+              <div class="col-md-3 d-flex gap-2"><button name="update" class="btn btn-outline-primary">Save</button><button name="toggle" class="btn btn-outline-secondary" formnovalidate<?= $option['is_active'] ? ' data-action-confirm="Deactivate this option?" data-action-detail="It will no longer be offered on cakes that use it." data-action-button="Deactivate"' : '' ?>><?= $option['is_active'] ? 'Deactivate' : 'Activate' ?></button></div>
             </div>
           </form>
         <?php endforeach; ?>
@@ -121,7 +121,7 @@ page_start('Cake options');
       <div class="col-md-2"><button name="assign" class="btn btn-purple w-100">Assign</button></div>
     </form>
     <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Cake</th><th>Type</th><th>Option</th><th>Rule</th><th></th></tr></thead><tbody>
-      <?php foreach ($assignments as $assignment): ?><tr><td><?= e($assignment['cake_name']) ?></td><td><?= e($assignment['option_type']) ?></td><td><?= e($assignment['option_name']) ?></td><td><?= $assignment['is_required'] ? 'Required' : 'Optional' ?></td><td><form method="post" onsubmit="return confirm('Remove this option from the cake?')"><?= csrf_field() ?><input type="hidden" name="cake_id" value="<?= (int) $assignment['cake_id'] ?>"><input type="hidden" name="option_id" value="<?= (int) $assignment['option_id'] ?>"><button name="unassign" class="btn btn-sm btn-outline-danger">Remove</button></form></td></tr><?php endforeach; ?>
+      <?php foreach ($assignments as $assignment): ?><tr><td><?= e($assignment['cake_name']) ?></td><td><?= e($assignment['option_type']) ?></td><td><?= e($assignment['option_name']) ?></td><td><?= $assignment['is_required'] ? 'Required' : 'Optional' ?></td><td><form method="post" data-action-confirm="Remove this option from the cake?" data-action-detail="Customers will no longer see this option on this cake." data-action-button="Remove option"><?= csrf_field() ?><input type="hidden" name="cake_id" value="<?= (int) $assignment['cake_id'] ?>"><input type="hidden" name="option_id" value="<?= (int) $assignment['option_id'] ?>"><button name="unassign" class="btn btn-sm btn-outline-danger">Remove</button></form></td></tr><?php endforeach; ?>
       <?php if (!$assignments): ?><tr><td colspan="5" class="text-center help-text py-4">No product compatibility has been configured.</td></tr><?php endif; ?>
     </tbody></table></div>
   </section>

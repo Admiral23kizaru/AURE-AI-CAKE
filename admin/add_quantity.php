@@ -140,8 +140,8 @@ $today = date('Y-m-d');
 
 
 
-<?php if ($inventoryError): ?><div class="alert alert-danger" role="alert"><?= htmlspecialchars($inventoryError) ?></div><?php endif; ?>
-<?php if (isset($_GET['updated'])): ?><div class="alert alert-success" role="status">Inventory adjustment recorded.</div><?php endif; ?>
+<?php if ($inventoryError): ?><div class="alert alert-danger" data-action-feedback role="alert"><?= htmlspecialchars($inventoryError) ?></div><?php endif; ?>
+<?php if (isset($_GET['updated'])): ?><div class="alert alert-success" data-action-feedback role="status">Inventory adjustment recorded.</div><?php endif; ?>
 
 <!-- ADJUST INVENTORY -->
 <div class="card p-3 mb-4">
@@ -275,7 +275,8 @@ const body = document.getElementById('salesTableBody');
 btn.addEventListener('click', () => {
 
     if (!cake.value || !from.value || !to.value) {
-        alert('Please select cake and date range');
+        if (window.CakeAlerts) void window.CakeAlerts.notice('Select a cake and date range', '', 'warning');
+        else window.alert('Please select a cake and date range.');
         return;
     }
 

@@ -48,7 +48,7 @@ page_start('AI order conversation');
     <div class="flex-grow-1"><label for="order_number" class="visually-hidden">AI order number</label><input id="order_number" name="order_number" value="<?= e($number) ?>" class="form-control" placeholder="AI order number" required></div>
     <button class="btn btn-purple">Open conversation</button>
   </form>
-  <?php if ($msg): ?><div class="alert alert-info"><?= e($msg) ?></div><?php endif; ?>
+  <?php if ($msg): ?><?php action_feedback($msg, 'warning'); ?><?php endif; ?>
   <?php if ($order): ?>
     <section class="app-card p-4 p-lg-5 conversation-card staff-conversation-card">
       <header class="conversation-header">

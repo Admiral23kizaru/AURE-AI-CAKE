@@ -43,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $note = mb_substr(trim((string) ($_POST['note'] ?? '')), 0, 1000);
         $payment = ($_POST['payment'] ?? 'cash') === 'gcash' ? 'gcash' : 'cash';
         $created = create_ai_order($pdo, $id, (int) user_id(), $date, $time, $size, $note, $payment);
+        action_flash('AI cake order placed.');
         redirect('order_details.php?id=' . (int) $created['id']);
     } catch (Throwable $exception) {
         error_log('AI order placement: ' . $exception->getMessage());
@@ -66,7 +67,7 @@ page_start('Schedule AI cake');
       <div class="col-md-7">
         <h1 class="h3">Schedule your AI cake</h1>
         <p class="help-text">Choose an available production date and pickup time. Staff will price the design before confirming it.</p>
-        <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
+        <?php if ($error): ?><div class="alert alert-danger" data-action-feedback role="alert"><?= e($error) ?></div><?php endif; ?>
         <form method="post" id="aiOrderForm">
           <?= csrf_field() ?>
           <input type="hidden" name="order_id" value="<?= $id ?>">

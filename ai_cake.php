@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/inc/db.php';
 require_once __DIR__ . '/inc/auth.php';
+require_once __DIR__ . '/inc/action_feedback.php';
 require_once __DIR__ . '/inc/env.php';
 require_customer();
 
@@ -367,6 +368,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
     // We store the last generated base64 in memory until the user chooses to save/chat.
     let lastGeneratedB64 = '';
 
+    async function aiActionNotice(title, message = '', icon = 'error'){
+      if (window.CakeAlerts) return window.CakeAlerts.notice(title, message, icon);
+      if (icon !== 'success') window.alert(message ? title + ': ' + message : title);
+    }
+
     async function onAICreate(e){
       e.preventDefault();
       const btn = document.getElementById('aiGenerateBtn');
@@ -377,8 +383,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
       const customerName = customerEl.value.trim();
       const results = document.getElementById('aiResults');
 
-      if(!customerName){ alert('Please enter the customer name.'); customerEl.focus(); return false; }
-      if(!prompt){ alert('Please enter a description for the cake.'); promptEl.focus(); return false; }
+      if(!customerName){ await aiActionNotice('Please enter the customer name.', '', 'warning'); customerEl.focus(); return false; }
+      if(!prompt){ await aiActionNotice('Please enter a description for the cake.', '', 'warning'); promptEl.focus(); return false; }
 
       btn.disabled = true; btn.textContent = 'Generating…'; status.textContent = 'This might take a few seconds.';
 
@@ -400,13 +406,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
         const data = await resp.json();
         if(!data || !data.success){
           const err = (data && data.error) ? data.error : 'Unknown error from server.';
-          status.textContent = ''; alert('AI generation failed: ' + err);
+          status.textContent = ''; void aiActionNotice('AI generation failed', err);
           btn.disabled = false; btn.textContent = 'Generate'; return false;
         }
 
         const b64 = data.b64;
         if(!b64){
-          status.textContent = ''; alert('AI service returned no image data.');
+          status.textContent = ''; void aiActionNotice('AI service returned no image data.');
           btn.disabled = false; btn.textContent = 'Generate'; return false;
         }
 
@@ -439,7 +445,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
         const chatBtn = document.getElementById('chatBtn_preview');
         if (chatBtn) {
           chatBtn.addEventListener('click', async function(){
-            const ok = confirm('Do you want to save this design and chat with the owner?.');
+            const ok = window.CakeAlerts
+              ? await window.CakeAlerts.confirm('Save this design?', 'A draft will be saved so you can discuss it with the bakery.', 'Save and discuss', false)
+              : window.confirm('Save this design and discuss it with the bakery?');
             if(!ok) return;
             chatBtn.disabled = true; chatBtn.textContent = 'Saving…';
             document.getElementById('chatMsg_preview').textContent = '';
@@ -461,18 +469,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
                 chatBtn.textContent = 'Saved';
                 chatBtn.classList.remove('btn-primary'); chatBtn.classList.add('btn-secondary');
                 // short delay so user sees "Saved" then redirect to chat page with order id
-                setTimeout(()=>{ window.location.href = 'design_conversation.php?order_id=' + encodeURIComponent(res.order_id); }, 600);
+                void aiActionNotice('Design saved.', '', 'success');
+                setTimeout(()=>{ window.location.href = 'design_conversation.php?order_id=' + encodeURIComponent(res.order_id); }, 1000);
               } else {
                 const er = res && res.error ? res.error : 'Failed to save';
                 document.getElementById('chatMsg_preview').textContent = er;
                 chatBtn.disabled = false; chatBtn.textContent = 'Discuss with bakery';
-                alert('Error: ' + er);
+                void aiActionNotice('Design could not be saved', er);
               }
             } catch (err) {
               console.error(err);
               document.getElementById('chatMsg_preview').textContent = 'Error';
               chatBtn.disabled = false; chatBtn.textContent = 'Discuss with bakery';
-              alert('Request error: ' + (err && err.message ? err.message : err));
+              void aiActionNotice('Design could not be saved', 'The request did not complete. Please try again.');
             }
           });
         }
@@ -480,7 +489,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
         status.textContent = 'Done';
       } catch (err) {
         console.error(err);
-        alert('Request error: ' + (err && err.message ? err.message : err));
+        void aiActionNotice('AI generation failed', 'The request did not complete. Please try again.');
       } finally {
         btn.disabled = false; btn.textContent = 'Generate';
         setTimeout(()=>{ document.getElementById('aiStatus').textContent = ''; }, 2500);
@@ -490,6 +499,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
 
     function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]; }); }
   </script>
+<?php action_feedback_scripts(); ?>
 </body>
 </html>
 

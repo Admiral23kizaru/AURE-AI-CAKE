@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/inc/auth.php';
+require_once __DIR__ . '/inc/action_feedback.php';
 header('Content-Type: text/html; charset=UTF-8');
 ?>
 <!doctype html>
@@ -207,25 +208,6 @@ header('Content-Type: text/html; charset=UTF-8');
   </div>
 </div>
 
-<!-- Remove item confirm modal -->
-<div class="modal fade" id="removeConfirmModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title text-danger">Remove Item</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <p id="removeConfirmText">Are you sure you want to remove this item from your cart?</p>
-      </div>
-      <div class="modal-footer">
-        <button id="removeCancel" type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button id="removeConfirm" type="button" class="btn btn-danger">Remove</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
@@ -312,8 +294,24 @@ function buildSrcs(picture){
   return ['uploads/' + fn, '/' + 'uploads/' + fn, ASSETS_PLACEHOLDER];
 }
 
-let pendingRemoveIndex = null;
-let pendingRowRefs = null;
+async function confirmCartRemoval(index, item) {
+  if (!item) return;
+  const message = 'Remove ' + item.name + ' from your cart?';
+  const accepted = window.CakeAlerts
+    ? await window.CakeAlerts.confirm(message, '', 'Remove item')
+    : window.confirm(message);
+  if (!accepted) return;
+  const items = readCart();
+  if (JSON.stringify(items[index]) !== JSON.stringify(item)) {
+    renderCart();
+    void window.CakeAlerts?.notice('Cart changed', 'Please select the item again.', 'warning');
+    return;
+  }
+  items.splice(index, 1);
+  writeCart(items);
+  renderCart();
+  void window.CakeAlerts?.notice('Item removed from cart.');
+}
 
 function renderCart(){
   const container = document.getElementById('cartList');
@@ -491,21 +489,12 @@ function renderCart(){
         minus.disabled = false;
         updateSubtotal();
       } else {
-        num.textContent = '0';
-        meta.querySelector('.qtyLabel').textContent = '0';
-        lineTotal.textContent = formatCurrency(0);
-        pendingRemoveIndex = idx;
-        pendingRowRefs = { num, meta, lineTotal, plus, minus };
-        document.getElementById('removeConfirmText').textContent = `Remove "${cartNow[idx].name}" — Are you sure to remove this item from your cart?`;
-        new bootstrap.Modal(document.getElementById('removeConfirmModal')).show();
+        void confirmCartRemoval(idx, cartNow[idx]);
       }
     });
 
     deleteBtn.addEventListener('click', function(){
-      pendingRemoveIndex = idx;
-      pendingRowRefs = { num, meta, lineTotal, plus, minus };
-      document.getElementById('removeConfirmText').textContent = `Remove "${it.name}" — Are you sure to remove this item from your cart?`;
-      new bootstrap.Modal(document.getElementById('removeConfirmModal')).show();
+      void confirmCartRemoval(idx, readCart()[idx]);
     });
 
     if(editBtn){
@@ -532,46 +521,14 @@ function renderCart(){
   updateSubtotal();
 }
 
-document.getElementById('removeConfirm').addEventListener('click', function(){
-  if(pendingRemoveIndex === null){
-    bootstrap.Modal.getInstance(document.getElementById('removeConfirmModal'))?.hide();
-    return;
-  }
-  const idx = pendingRemoveIndex;
-  const key = cartStorageKey();
-  const cartNow = JSON.parse(localStorage.getItem(key) || '[]');
-  if(idx >= 0 && idx < cartNow.length){
-    cartNow.splice(idx, 1);
-    writeCart(cartNow);
-  }
-  pendingRemoveIndex = null;
-  pendingRowRefs = null;
-  bootstrap.Modal.getInstance(document.getElementById('removeConfirmModal'))?.hide();
-  renderCart();
-});
-
-document.getElementById('removeCancel').addEventListener('click', function(){
-  if(pendingRemoveIndex !== null && pendingRowRefs){
-    const cartNow = readCart();
-    const idx = pendingRemoveIndex;
-    const storedQty = (cartNow[idx] && Number(cartNow[idx].qty)) ? Number(cartNow[idx].qty) : 1;
-    try {
-      pendingRowRefs.num.textContent = storedQty;
-      const qLabel = pendingRowRefs.meta.querySelector('.qtyLabel');
-      if(qLabel) qLabel.textContent = storedQty;
-      pendingRowRefs.lineTotal.textContent = formatCurrency(Number(cartNow[idx]?.total || (Number(cartNow[idx]?.unitPrice || cartNow[idx]?.price || 0) * storedQty)));
-      pendingRowRefs.plus.disabled = storedQty >= Number(cartNow[idx]?.availableQty || 9999);
-      pendingRowRefs.minus.disabled = false;
-    } catch(e){}
-  }
-  pendingRemoveIndex = null;
-  pendingRowRefs = null;
-});
-
 // Updated: Checkout button now redirects to checkout.php (no confirm modal)
 document.getElementById('checkoutBtn').addEventListener('click', function(){
   const items = readCart();
-  if(!items || items.length === 0){ alert('Cart is empty'); return; }
+  if(!items || items.length === 0){
+    if (window.CakeAlerts) void window.CakeAlerts.notice('Your cart is empty', 'Add a cake before checking out.', 'warning');
+    else window.alert('Your cart is empty. Add a cake before checking out.');
+    return;
+  }
   // Redirect to checkout page
   window.location.href = 'checkout.php';
 });
@@ -589,5 +546,6 @@ document.addEventListener('DOMContentLoaded', function(){ renderCart(); updateSu
 
 </script>
 
+<?php action_feedback_scripts(); ?>
 </body>
 </html>

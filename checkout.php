@@ -4,6 +4,7 @@
 // Expects inc/db.php to provide a PDO instance in $pdo (adjust if your project differs)
 require_once __DIR__ . '/inc/db.php';
 require_once __DIR__ . '/inc/auth.php';
+require_once __DIR__ . '/inc/action_feedback.php';
 require_customer();
 header('Content-Type: text/html; charset=UTF-8');
 
@@ -738,10 +739,13 @@ document.getElementById('placeOrderBtn').onclick = async ()=> {
       return;
     }
 
-    const modal = new bootstrap.Modal(document.getElementById('checkoutSuccessModal'));
-    document.getElementById('successMsg').textContent =
-      `Order placed! Order #: ${data.order_number}`;
-    modal.show();
+    if (window.CakeAlerts?.available()) {
+      void window.CakeAlerts.notice('Order placed.', 'Order number: ' + data.order_number);
+    } else {
+      const modal = new bootstrap.Modal(document.getElementById('checkoutSuccessModal'));
+      document.getElementById('successMsg').textContent = `Order placed! Order #: ${data.order_number}`;
+      modal.show();
+    }
 
     const filename = `order_${data.order_number || Date.now()}.png`;
 
@@ -764,6 +768,10 @@ document.getElementById('placeOrderBtn').onclick = async ()=> {
 
 
 function showError(msg){
+  if (window.CakeAlerts?.available()) {
+    void window.CakeAlerts.notice('Checkout could not be completed', msg, 'error');
+    return;
+  }
   document.getElementById('errorMsg').textContent = msg;
   const modal = new bootstrap.Modal(document.getElementById('checkoutErrorModal'));
   modal.show();
@@ -813,6 +821,7 @@ pickupDate.addEventListener('change', handlePickupDateChange);
 [custName,custPhone,custEmail,pickupDate,pickupTimeSelect].forEach(el=>el.addEventListener("input",validateForm));
 </script>
 
+<?php action_feedback_scripts(); ?>
 </body>
 </html>
 

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/action_feedback.php';
 
 function dashboard_shell_active(): bool
 {
@@ -109,6 +110,7 @@ function dashboard_start(string $title): void
         <div class="offcanvas offcanvas-start dashboard-offcanvas" tabindex="-1" id="dashboardMenu" aria-label="<?= e($roleLabel) ?> navigation"><div class="offcanvas-header"><img src="<?= e(app_url('logo.png')) ?>" width="142" height="42" alt="Aure Sanchez House of Cakes"><button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close navigation"></button></div><div class="offcanvas-body p-0"><nav class="dashboard-nav p-3"><?php foreach (dashboard_navigation($role) as $group): ?><section class="dashboard-nav-group"><h2><?= e($group['label']) ?></h2><?php foreach ($group['items'] as $item): $active = dashboard_link_is_active($item); ?><a class="dashboard-nav-link<?= $active ? ' is-active' : '' ?>" href="<?= e($item['href']) ?>"><i class="bi <?= e($item['icon']) ?>" aria-hidden="true"></i><span><?= e($item['label']) ?></span></a><?php endforeach; ?></section><?php endforeach; ?></nav></div></div>
         <div class="dashboard-main"><header class="dashboard-topbar"><div><p class="dashboard-topbar-kicker"><?= e($roleLabel) ?></p><p class="dashboard-topbar-user">Hello, <?= e($user['name'] ?: 'there') ?></p></div><a class="dashboard-profile-link" href="<?= e(app_url($role === 'admin' ? 'admin/accounts.php' : 'staff/dashboard.php')) ?>" aria-label="Open <?= e($roleLabel) ?>"><i class="bi bi-person-circle" aria-hidden="true"></i></a></header><div id="dashboard-content" class="dashboard-content" role="main" tabindex="-1">
     <?php
+    render_action_flash();
 }
 
 function dashboard_end(): void
@@ -133,6 +135,7 @@ function dashboard_end(): void
         window.addEventListener('pagehide', savePosition);
       })();
       </script>
+      <?php action_feedback_scripts(); ?>
     </body>
     </html>
     <?php

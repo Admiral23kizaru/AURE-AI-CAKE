@@ -1,12 +1,14 @@
 <?php
 require_once __DIR__ . '/../inc/db.php';
 require_once __DIR__ . '/../inc/auth.php';
+require_once __DIR__ . '/../inc/action_feedback.php';
 require_once __DIR__ . '/../inc/upload.php';
 require_admin_role();
 if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') require_post_csrf();
 
 $action = $_GET['action'] ?? '';
 
+try {
 if($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['delete_cake'])){
     $id=(int)$_POST['delete_cake'];$pdo->beginTransaction();
     try{$q=$pdo->prepare('SELECT * FROM cakes WHERE id=? FOR UPDATE');$q->execute([$id]);$cake=$q->fetch();if(!$cake)throw new RuntimeException('Cake not found.');$used=false;
@@ -14,7 +16,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['delete_cake'])){
         if(!$used){$q=$pdo->prepare("SELECT 1 FROM order_reservations WHERE resource_type='cake' AND resource_id=? LIMIT 1");$q->execute([$id]);$used=(bool)$q->fetchColumn();}
         if($used)$pdo->prepare('UPDATE cakes SET available=0,is_new=0,best_sellers=0 WHERE id=?')->execute([$id]);
         else{$pdo->prepare('DELETE FROM cakes_addons WHERE cake_id=?')->execute([$id]);$pdo->prepare('DELETE FROM cake_option_compatibility WHERE cake_id=?')->execute([$id]);$pdo->prepare('DELETE FROM cakes WHERE id=?')->execute([$id]);}
-        $pdo->commit();if(!$used)remove_managed_image(__DIR__.'/../uploads',(string)$cake['picture']);header('Location: cakes.php');exit;
+        $pdo->commit();if(!$used)remove_managed_image(__DIR__.'/../uploads',(string)$cake['picture']);action_flash($used ? 'Cake archived.' : 'Cake deleted.');header('Location: cakes.php');exit;
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 
@@ -129,7 +131,12 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'){
         }
     }
 
+    action_flash($id > 0 ? 'Cake changes saved.' : 'Cake added.');
     header('Location: cakes.php'); exit;
+}
+} catch (Throwable $error) {
+    error_log('Manage cake: ' . $error->getMessage());
+    action_flash($error instanceof RuntimeException && !$error instanceof PDOException ? $error->getMessage() : 'Unable to save this cake change.', 'danger');
 }
 
 // fetch for listing/edit — include category name and joined addons list for display
@@ -493,7 +500,7 @@ include __DIR__ . '/../inc/header.php';
                    href="cakes.php?action=edit&id=<?php echo $c['id']; ?>#cake-editor">
                   Edit
                 </a>
-                <form method="post" class="d-inline" onsubmit="return confirm('Archive this cake, or permanently delete it only if it has never been used?')"><?=csrf_field()?><button class="btn btn-sm btn-outline-danger mb-1" name="delete_cake" value="<?=(int)$c['id']?>">Archive / delete</button></form>
+                <form method="post" class="d-inline" data-action-confirm="Archive or delete this cake?" data-action-detail="Cakes with history are archived. An unused cake may be permanently deleted." data-action-button="Archive / delete"><?=csrf_field()?><button class="btn btn-sm btn-outline-danger mb-1" name="delete_cake" value="<?=(int)$c['id']?>">Archive / delete</button></form>
               </td>
             </tr>
           <?php endforeach; ?>
@@ -532,7 +539,7 @@ document.addEventListener('DOMContentLoaded', function(){
   const mobileSave = document.getElementById('mobileSaveBtn');
   if(mobileSave){
     mobileSave.addEventListener('click', function(){
-      document.getElementById('cakeForm').submit();
+      document.getElementById('cakeForm').requestSubmit();
     });
   }
   const mobileReset = document.getElementById('mobileResetBtn');

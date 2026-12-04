@@ -49,16 +49,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cancel'])) {
     require_post_csrf();
     try {
         cancel_order($pdo, $id, user_id(), (string) ($_POST['reason'] ?? ''));
+        action_flash('Order cancelled.');
         redirect('order_details.php?id=' . $id);
     } catch (Throwable $error) {
-        $message = $error instanceof RuntimeException || $error instanceof InvalidArgumentException ? $error->getMessage() : 'Unable to cancel the order.';
+        $message = !($error instanceof PDOException) && ($error instanceof RuntimeException || $error instanceof InvalidArgumentException) ? $error->getMessage() : 'Unable to cancel the order.';
     }
 }
 page_start('Order ' . $order['order_number']);
 ?>
 <main class="container py-4 py-lg-5 customer-workspace customer-order-details">
   <a href="my_orders.php" class="customer-back-link">&larr; Back to orders</a>
-  <?php if ($message): ?><div class="alert alert-danger"><?= e($message) ?></div><?php endif; ?>
+  <?php if ($message): ?><div class="alert alert-danger" data-action-feedback role="alert"><?= e($message) ?></div><?php endif; ?>
   <div class="row g-4">
     <div class="col-lg-8">
       <section class="app-card p-4 p-lg-5 order-detail-card">
@@ -84,7 +85,7 @@ page_start('Order ' . $order['order_number']);
         <?php if ($order['payment_method'] === 'gcash' && $order['payment_status'] !== 'paid' && (float) $order['total'] > 0): ?><a href="<?= $order['order_type'] === 'ai' ? 'ai_gcash_xendit.php?order_id=' . (int) $order['ai_order_id'] : 'gcash_xendit.php?order_id=' . (int) $order['normal_order_id'] ?>" class="btn btn-purple">Pay with GCash</a><?php endif; ?>
         <a target="_blank" href="receipt.php?id=<?= $id ?>" class="btn btn-outline-primary">Print receipt</a>
         <a href="reorder.php?id=<?= $id ?>" class="btn btn-outline-primary">Reorder</a>
-        <?php if ($order['status'] === 'Pending'): ?><form method="post" class="mt-4 border-top pt-4"><?= csrf_field() ?><label for="reason" class="form-label">Reason for cancellation</label><textarea id="reason" name="reason" class="form-control" minlength="3" maxlength="500" required></textarea><button name="cancel" class="btn btn-outline-danger mt-2" onclick="return confirm('Cancel this order?')">Cancel pending order</button></form><?php endif; ?>
+        <?php if ($order['status'] === 'Pending'): ?><form method="post" class="mt-4 border-top pt-4"><?= csrf_field() ?><label for="reason" class="form-label">Reason for cancellation</label><textarea id="reason" name="reason" class="form-control" minlength="3" maxlength="500" required></textarea><button name="cancel" class="btn btn-outline-danger mt-2" data-action-confirm="Cancel this order?" data-action-detail="The bakery will no longer prepare this order." data-action-button="Cancel order">Cancel pending order</button></form><?php endif; ?>
       </section>
     </div>
     <div class="col-lg-4"><aside class="app-card p-4 order-status-card"><p class="eyebrow mb-2">Order progress</p><h2 class="h5">Status history</h2><ol class="order-status-timeline"><?php foreach ($history as $row): ?><li><strong><?= e($row['to_status']) ?></strong><div class="help-text"><?= e($row['created_at']) ?></div><?php if ($row['note']): ?><div class="small"><?= e($row['note']) ?></div><?php endif; ?></li><?php endforeach; ?></ol><?php if ($order['status'] === 'Completed' && $order['order_type'] === 'normal'): ?><a href="review.php?order=<?= $id ?>" class="btn btn-purple w-100">Review cakes</a><?php endif; ?></aside></div>
